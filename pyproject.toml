@@ -1,0 +1,20 @@
+[project]
+name = "nod"
+version = "0.1.0"
+description = "Webcam face and head gestures mapped to scroll, keys and clicks"
+requires-python = ">=3.12"
+dependencies = [
+    "mediapipe>=1.2.3",
+    "opencv-python>=5.1.0.95",
+    "pynput>=1.8.2",
+    "pyobjc-framework-avfoundation>=13.1",
+    "pyobjc-framework-coremedia>=13.1",
+    "pyobjc-framework-libdispatch>=13.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8"]
