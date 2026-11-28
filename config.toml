@@ -1,0 +1,91 @@
+# nod config. Saved changes apply live, except [settings] camera/width/height which need `nod restart`.
+#
+# Signals you can use in `signal` and in conditions:
+#   pitch, yaw, roll   head angle in degrees from your calibrated neutral
+#                      pitch > 0 head down, yaw > 0 turned right, roll > 0 tilted right
+#   52 face shapes     0..1, e.g. jawOpen, browInnerUp, mouthPucker, mouthSmileLeft,
+#                      eyeBlinkLeft, cheekPuff. `nod start --preview` shows the strongest live.
+# Conditions: `name > 0.3`, joined with `and` / `or`.
+
+[settings]
+camera = 0
+width = 640
+height = 480
+fps = 10                 # frames analyzed per second; higher is smoother and uses more CPU
+smoothing = 0.4          # weight of the newest frame, 1 = no smoothing
+calibrate_seconds = 1.0  # neutral head pose is measured at start and on `nod recenter`
+sounds = true            # sound on pause and resume
+
+# Purse your lips to your right to scroll down, to your left to scroll up.
+# A stronger purse scrolls faster.
+[[axis]]
+name = "scroll down"
+signal = "mouthRight"
+output = "scroll_y"      # scroll_y or scroll_x
+when = "mouthRight > 0.3"
+settle = 0.15            # seconds `when` must hold before scrolling starts
+deadzone = 0.3           # signal below this does nothing
+speed = 1500.0           # pixels/second per unit past the deadzone, raised to `curve`
+curve = 1.0
+max_speed = 2500.0
+invert = false           # true flips the direction
+
+[[axis]]
+name = "scroll up"
+signal = "mouthLeft"
+output = "scroll_y"
+when = "mouthLeft > 0.3"
+settle = 0.15
+deadzone = 0.3
+speed = 1500.0
+curve = 1.0
+invert = true
+
+# Hold a pucker for 1 s to pause or resume everything.
+[[trigger]]
+name = "pause"
+when = "mouthPucker > 0.5"
+hold = 1.0
+cooldown = 2.0
+action = "toggle"
+
+# Head angle example: tilt your head while holding a gesture, measured from where
+# your head was when the gesture started (relative = true).
+#
+# [[axis]]
+# name = "tilt scroll"
+# signal = "pitch"
+# output = "scroll_y"
+# when = "mouthPucker > 0.5"
+# relative = true
+# settle = 0.3
+# deadzone = 4.0
+# speed = 40.0
+# curve = 1.3
+
+# More examples:
+#
+# [[trigger]]
+# name = "page down"
+# when = "cheekPuff > 0.5"
+# hold = 0.3
+# repeat = 0.8            # keep firing every 0.8 s while held
+# action = "key"
+# keys = "pagedown"       # any combo like "cmd+shift+4", "cmd+]", "space"
+#
+# [[trigger]]
+# name = "click"
+# when = "mouthSmileLeft > 0.6 and mouthSmileRight > 0.6"
+# action = "click"        # button = "left" | "right" | "middle", count = 2 for double
+#
+# [[trigger]]
+# name = "jump down"
+# when = "jawOpen > 0.5"
+# action = "scroll_y"
+# amount = 600            # pixels, negative scrolls up
+#
+# [[trigger]]
+# name = "recenter"
+# when = "eyeBlinkLeft > 0.8 and eyeBlinkRight < 0.3"
+# hold = 1.0
+# action = "recenter"
