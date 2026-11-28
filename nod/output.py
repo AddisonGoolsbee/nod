@@ -1,0 +1,94 @@
+import threading
+import time
+
+import Quartz
+from ApplicationServices import AXIsProcessTrusted
+from pynput import keyboard, mouse
+
+_MODIFIERS = {
+    "cmd": keyboard.Key.cmd,
+    "command": keyboard.Key.cmd,
+    "shift": keyboard.Key.shift,
+    "ctrl": keyboard.Key.ctrl,
+    "control": keyboard.Key.ctrl,
+    "alt": keyboard.Key.alt,
+    "option": keyboard.Key.alt,
+    "opt": keyboard.Key.alt,
+}
+
+
+def parse_keys(combo: str) -> tuple[list, object]:
+    parts = [p.strip().lower() for p in combo.split("+")]
+    *mods, last = parts
+    try:
+        modifiers = [_MODIFIERS[m] for m in mods]
+    except KeyError as e:
+        raise ValueError(f"unknown modifier {e.args[0]!r} in {combo!r}; use {sorted(_MODIFIERS)}") from None
+    if len(last) == 1:
+        return modifiers, last
+    key = getattr(keyboard.Key, last.replace("pagedown", "page_down").replace("pageup", "page_up"), None)
+    if key is None:
+        names = sorted(k.name for k in keyboard.Key)
+        raise ValueError(f"unknown key {last!r} in {combo!r}; use a single character or one of {names}")
+    return modifiers, key
+
+
+def accessibility_trusted() -> bool:
+    return bool(AXIsProcessTrusted())
+
+
+class Output:
+    SCROLL_HZ = 60
+    STALE = 0.3
+
+    def __init__(self) -> None:
+        self._keyboard = keyboard.Controller()
+        self._mouse = mouse.Controller()
+        self._velocity = (0.0, 0.0)
+        self._velocity_at = 0.0
+        threading.Thread(target=self._scroll_loop, daemon=True).start()
+
+    def set_velocity(self, vx: float, vy: float) -> None:
+        """Pixels per second. Positive vy moves toward the end of the document, positive vx toward the right."""
+        self._velocity = (vx, vy)
+        self._velocity_at = time.monotonic()
+
+    def scroll(self, dx: float, dy: float) -> None:
+        self._post(int(dx), int(dy))
+
+    def _scroll_loop(self) -> None:
+        acc_x = acc_y = 0.0
+        last = time.monotonic()
+        while True:
+            time.sleep(1 / self.SCROLL_HZ)
+            now = time.monotonic()
+            dt, last = now - last, now
+            vx, vy = self._velocity
+            if (vx == 0 and vy == 0) or now - self._velocity_at > self.STALE:
+                acc_x = acc_y = 0.0
+                continue
+            acc_x += vx * dt
+            acc_y += vy * dt
+            ix, iy = int(acc_x), int(acc_y)
+            acc_x -= ix
+            acc_y -= iy
+            self._post(ix, iy)
+
+    @staticmethod
+    def _post(dx: int, dy: int) -> None:
+        if dx or dy:
+            event = Quartz.CGEventCreateScrollWheelEvent(None, Quartz.kCGScrollEventUnitPixel, 2, -dy, -dx)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
+    def key(self, combo: str) -> None:
+        modifiers, key = parse_keys(combo)
+        for m in modifiers:
+            self._keyboard.press(m)
+        try:
+            self._keyboard.tap(key)
+        finally:
+            for m in reversed(modifiers):
+                self._keyboard.release(m)
+
+    def click(self, button: str, count: int) -> None:
+        self._mouse.click(getattr(mouse.Button, button), count)
