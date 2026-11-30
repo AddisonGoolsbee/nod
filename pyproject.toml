@@ -12,6 +12,9 @@ dependencies = [
     "pyobjc-framework-libdispatch>=13.1",
 ]
 
+[project.scripts]
+nod = "nod.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
