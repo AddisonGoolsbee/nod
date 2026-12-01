@@ -1,0 +1,4 @@
+#!/bin/sh
+dir=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+[ -x "$dir/.venv/bin/nod" ] || { echo "nod is not set up on this machine; run $dir/setup.sh" >&2; exit 1; }
+exec "$dir/.venv/bin/nod" "$@"

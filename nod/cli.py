@@ -177,7 +177,7 @@ def start(args) -> int:
         print(f"nod already running (pid {pid})")
         return 0
     if not APP.exists():
-        print(f"{APP} missing; build it with {Path(__file__).resolve().parent.parent / 'app' / 'build.sh'}")
+        print(f"{APP} missing; run {Path(__file__).resolve().parent.parent / 'setup.sh'}")
         return 1
     extra = ["run", "--config", str(args.config)] + (["--preview"] if args.preview else []) + (["--debug"] if args.debug else [])
     if args.watch:
