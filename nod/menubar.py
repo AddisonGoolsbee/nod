@@ -248,6 +248,9 @@ def run_app(config_path: Path, debug_line, draw_preview) -> int:
     signal.signal(signal.SIGTERM, lambda *_: controller.request("stop"))
     signal.signal(signal.SIGUSR1, lambda *_: controller.request("toggle"))
     signal.signal(signal.SIGUSR2, lambda *_: controller.request("recenter"))
+    activity = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
+        AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep | AppKit.NSActivityLatencyCritical, "nod turns live camera gestures into scrolling"
+    )
     app = AppKit.NSApplication.sharedApplication()
     app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
     bar = Menubar.alloc().initWithController_(controller)
@@ -258,4 +261,5 @@ def run_app(config_path: Path, debug_line, draw_preview) -> int:
             PID_FILE.unlink()
         log("nod stopped")
     del bar
+    AppKit.NSProcessInfo.processInfo().endActivity_(activity)
     return controller.exit_code or 0

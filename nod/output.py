@@ -38,8 +38,9 @@ def accessibility_trusted() -> bool:
 
 
 class Output:
-    SCROLL_HZ = 60
+    SCROLL_HZ = 120
     STALE = 0.3
+    EASE = 0.08
 
     def __init__(self) -> None:
         self._keyboard = keyboard.Controller()
@@ -57,15 +58,24 @@ class Output:
         self._post(int(dx), int(dy))
 
     def _scroll_loop(self) -> None:
-        acc_x = acc_y = 0.0
-        last = time.monotonic()
+        """Eases toward the camera-rate target velocity so 10 Hz steps become a smooth ramp."""
+        period = 1 / self.SCROLL_HZ
+        vx = vy = acc_x = acc_y = 0.0
+        last = next_tick = time.monotonic()
         while True:
-            time.sleep(1 / self.SCROLL_HZ)
+            next_tick += period
+            if (delay := next_tick - time.monotonic()) > 0:
+                time.sleep(delay)
+            else:
+                next_tick = time.monotonic()
             now = time.monotonic()
-            dt, last = now - last, now
-            vx, vy = self._velocity
-            if (vx == 0 and vy == 0) or now - self._velocity_at > self.STALE:
-                acc_x = acc_y = 0.0
+            dt, last = min(now - last, 0.05), now
+            tx, ty = self._velocity if now - self._velocity_at <= self.STALE else (0.0, 0.0)
+            k = min(1.0, dt / self.EASE)
+            vx += (tx - vx) * k
+            vy += (ty - vy) * k
+            if tx == 0 and ty == 0 and abs(vx) < 5 and abs(vy) < 5:
+                vx = vy = acc_x = acc_y = 0.0
                 continue
             acc_x += vx * dt
             acc_y += vy * dt
@@ -78,6 +88,7 @@ class Output:
     def _post(dx: int, dy: int) -> None:
         if dx or dy:
             event = Quartz.CGEventCreateScrollWheelEvent(None, Quartz.kCGScrollEventUnitPixel, 2, -dy, -dx)
+            Quartz.CGEventSetIntegerValueField(event, Quartz.kCGScrollWheelEventIsContinuous, 1)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def key(self, combo: str) -> None:
