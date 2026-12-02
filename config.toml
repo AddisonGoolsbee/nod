@@ -17,14 +17,14 @@ calibrate_seconds = 1.0  # neutral head pose is measured at start and on `nod re
 sounds = true            # sound on pause and resume
 
 # Purse your lips to your right to scroll down, to your left to scroll up.
-# A stronger purse scrolls faster.
+# A stronger purse scrolls faster. Measured 2026-12-01: purse 0.7 to 0.9, rest under 0.1.
 [[axis]]
 name = "scroll down"
 signal = "mouthRight"
 output = "scroll_y"      # scroll_y or scroll_x
-when = "mouthRight > 0.3"
+when = "mouthRight > 0.35"
 settle = 0.15            # seconds `when` must hold before scrolling starts
-deadzone = 0.3           # signal below this does nothing
+deadzone = 0.35          # signal below this does nothing
 speed = 1500.0           # pixels/second per unit past the deadzone, raised to `curve`
 curve = 1.0
 max_speed = 2500.0
@@ -34,9 +34,9 @@ invert = false           # true flips the direction
 name = "scroll up"
 signal = "mouthLeft"
 output = "scroll_y"
-when = "mouthLeft > 0.3"
+when = "mouthLeft > 0.35"
 settle = 0.15
-deadzone = 0.3
+deadzone = 0.35
 speed = 1500.0
 curve = 1.0
 invert = true
