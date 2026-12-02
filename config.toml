@@ -41,14 +41,6 @@ speed = 1500.0
 curve = 1.0
 invert = true
 
-# Hold a pucker for 1 s to pause or resume everything.
-[[trigger]]
-name = "pause"
-when = "mouthPucker > 0.5"
-hold = 1.0
-cooldown = 2.0
-action = "toggle"
-
 # Head angle example: tilt your head while holding a gesture, measured from where
 # your head was when the gesture started (relative = true).
 #
