@@ -11,7 +11,7 @@ from PyObjCTools import AppHelper
 
 from . import config as config_mod
 from .output import accessibility_trusted
-from .runtime import LOG_FILE, LOG_LIMIT, PID_FILE, STATE_DIR, Runtime, log
+from .runtime import COMMAND_FILE, LOG_FILE, LOG_LIMIT, PID_FILE, STATE_DIR, Runtime, log
 
 LABEL = "com.adgoolsb.nod"
 DOMAIN = f"gui/{os.getuid()}"
@@ -48,6 +48,10 @@ class Controller:
         self._attempted = False
 
     def tick(self) -> None:
+        if COMMAND_FILE.exists():
+            command = COMMAND_FILE.read_text().strip()
+            COMMAND_FILE.unlink()
+            self.request(command)
         if self.quitting and (self.runtime is None or not self.runtime.thread.is_alive()):
             self.exit_code = 0 if self.exit_code is None else self.exit_code
             return
@@ -89,6 +93,7 @@ class Controller:
             self.start_runtime()
 
     def request(self, what: str) -> None:
+        log(f"request {what}")
         if what == "stop":
             self.quit()
         elif self.runtime and self.runtime.thread.is_alive():
@@ -138,6 +143,8 @@ class Menubar(NSObject):
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         self._add("Quit nod", "quit:")
         self.item.setMenu_(self.menu)
+        self.menu.setDelegate_(self)
+        self._login = login_enabled()
         self._icon = None
         self._last_ui = 0.0
         self.refresh()
@@ -181,7 +188,11 @@ class Menubar(NSObject):
         for item in (self.toggle_item, self.recenter_item, self.preview_item):
             item.setEnabled_(running)
         self.preview_item.setState_(AppKit.NSControlStateValueOn if running and self.c.runtime.preview else AppKit.NSControlStateValueOff)
-        self.login_item.setState_(AppKit.NSControlStateValueOn if login_enabled() else AppKit.NSControlStateValueOff)
+        self.login_item.setState_(AppKit.NSControlStateValueOn if self._login else AppKit.NSControlStateValueOff)
+
+    def menuWillOpen_(self, _menu):
+        self._login = login_enabled()
+        self.refresh()
 
     def _show_preview(self):
         import cv2
@@ -232,7 +243,8 @@ class Menubar(NSObject):
         subprocess.Popen(["open", "-a", "Console", str(LOG_FILE)])
 
     def login_(self, _):
-        subprocess.run(["launchctl", "disable" if login_enabled() else "enable", f"{DOMAIN}/{LABEL}"])
+        subprocess.run(["launchctl", "disable" if self._login else "enable", f"{DOMAIN}/{LABEL}"])
+        self._login = login_enabled()
         self.refresh()
 
     def quit_(self, _):
@@ -245,9 +257,8 @@ def run_app(config_path: Path, debug_line, draw_preview) -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     PID_FILE.write_text(str(os.getpid()))
     controller = Controller(config_path, debug_line, draw_preview)
+    COMMAND_FILE.unlink(missing_ok=True)
     signal.signal(signal.SIGTERM, lambda *_: controller.request("stop"))
-    signal.signal(signal.SIGUSR1, lambda *_: controller.request("toggle"))
-    signal.signal(signal.SIGUSR2, lambda *_: controller.request("recenter"))
     activity = AppKit.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
         AppKit.NSActivityUserInitiatedAllowingIdleSystemSleep | AppKit.NSActivityLatencyCritical, "nod turns live camera gestures into scrolling"
     )

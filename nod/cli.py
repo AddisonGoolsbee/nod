@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from . import config as config_mod
-from .runtime import DEBUG_FILE, LOG_FILE, PID_FILE, STATE_DIR, STATE_FILE, running_pid
+from .runtime import COMMAND_FILE, DEBUG_FILE, LOG_FILE, PID_FILE, STATE_DIR, STATE_FILE, running_pid
 
 LABEL = "com.adgoolsb.nod"
 DOMAIN = f"gui/{os.getuid()}"
@@ -98,6 +98,29 @@ def start(restart: bool = False) -> int:
     return 1
 
 
+def _command(what: str) -> int:
+    """Not SIGUSR1/2: starting the Tracker (AVFoundation + MediaPipe) on its thread resets both to SIG_IGN."""
+    if not running_pid():
+        print("nod is not running")
+        return 1
+    tmp = COMMAND_FILE.with_suffix(".tmp")
+    tmp.write_text(what)
+    tmp.rename(COMMAND_FILE)
+    for _ in range(20):
+        time.sleep(0.1)
+        if not COMMAND_FILE.exists():
+            break
+    else:
+        print(f"nod did not pick up {what!r}; check the menu bar icon")
+        return 1
+    if what == "toggle":
+        time.sleep(0.4)
+        print("paused" if json.loads(STATE_FILE.read_text())["paused"] else "active")
+    else:
+        print("recentering")
+    return 0
+
+
 def _signal(sig, what: str) -> int:
     pid = running_pid()
     if not pid:
@@ -112,11 +135,6 @@ def _signal(sig, what: str) -> int:
                 return 0
         print(f"nod (pid {pid}) did not stop")
         return 1
-    if what == "toggle":
-        time.sleep(0.4)
-        print("paused" if json.loads(STATE_FILE.read_text())["paused"] else "active")
-    else:
-        print(what)
     return 0
 
 
@@ -170,9 +188,9 @@ def main() -> None:
         case "stop":
             sys.exit(_signal(signal.SIGTERM, "stop"))
         case "toggle":
-            sys.exit(_signal(signal.SIGUSR1, "toggle"))
+            sys.exit(_command("toggle"))
         case "recenter":
-            sys.exit(_signal(signal.SIGUSR2, "recentering"))
+            sys.exit(_command("recenter"))
         case "status":
             sys.exit(status())
         case "debug":

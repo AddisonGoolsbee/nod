@@ -14,6 +14,7 @@ STATE_DIR = Path.home() / ".cache" / "nod"
 PID_FILE = STATE_DIR / "nod.pid"
 STATE_FILE = STATE_DIR / "state.json"
 DEBUG_FILE = STATE_DIR / "debug.json"
+COMMAND_FILE = STATE_DIR / "command"
 LOG_FILE = Path.home() / "Library" / "Logs" / "nod.log"
 LOG_LIMIT = 5_000_000
 SOUNDS = {"paused": "/System/Library/Sounds/Bottle.aiff", "active": "/System/Library/Sounds/Pop.aiff"}
