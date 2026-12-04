@@ -2,7 +2,8 @@
 #
 # Signals you can use in `signal` and in conditions:
 #   pitch, yaw, roll   head angle in degrees from your calibrated neutral
-#                      pitch > 0 head down, yaw > 0 turned right, roll > 0 tilted right
+#                      pitch > 0 head down, roll < 0 tilted toward your right shoulder,
+#                      yaw about -57 when looking at the monitor on your right (measured 2026-12-01)
 #   52 face shapes     0..1, e.g. jawOpen, browInnerUp, mouthPucker, mouthSmileLeft,
 #                      eyeBlinkLeft, cheekPuff. `nod start --preview` shows the strongest live.
 # Conditions: `name > 0.3`, joined with `and` / `or`.
@@ -41,6 +42,49 @@ speed = 1500.0
 curve = 1.0
 invert = true
 
+# App and window switching: tilt your head toward a shoulder while facing the screen.
+# Cmd stays held while you hold the tilt and Tab repeats, like holding Cmd and tapping Tab.
+# Straighten up to release Cmd and pick the highlighted app. Add a full smile for windows (Cmd-`).
+[[trigger]]
+name = "next app"
+when = "roll < -12 and yaw > -25 and yaw < 25 and mouthSmileLeft < 0.3 and mouthSmileRight < 0.3"
+hold = 0.25
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "tab"
+hold_modifier = "cmd"
+
+[[trigger]]
+name = "previous app"
+when = "roll > 12 and yaw > -25 and yaw < 25 and mouthSmileLeft < 0.3 and mouthSmileRight < 0.3"
+hold = 0.25
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "shift+tab"
+hold_modifier = "cmd"
+
+[[trigger]]
+name = "next window"
+when = "roll < -12 and yaw > -25 and yaw < 25 and mouthSmileLeft > 0.4 and mouthSmileRight > 0.4"
+hold = 0.25
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "`"
+hold_modifier = "cmd"
+
+[[trigger]]
+name = "previous window"
+when = "roll > 12 and yaw > -25 and yaw < 25 and mouthSmileLeft > 0.4 and mouthSmileRight > 0.4"
+hold = 0.25
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "shift+`"
+hold_modifier = "cmd"
+
 # Head angle example: tilt your head while holding a gesture, measured from where
 # your head was when the gesture started (relative = true).
 #
@@ -64,6 +108,7 @@ invert = true
 # repeat = 0.8            # keep firing every 0.8 s while held
 # action = "key"
 # keys = "pagedown"       # any combo like "cmd+shift+4", "cmd+]", "space"
+# hold_modifier = "cmd"   # optional: hold this down while the gesture lasts, release when it ends
 #
 # [[trigger]]
 # name = "click"
