@@ -91,6 +91,7 @@ class Trigger:
     button: str
     count: int
     amount: float
+    hold_modifier: str | None
 
 
 @dataclass(frozen=True)
@@ -167,10 +168,12 @@ def load(path: Path = DEFAULT_PATH) -> Config:
     triggers = []
     for i, t in enumerate(data.get("trigger", [])):
         where = f"[[trigger]] #{i + 1} {t.get('name', '')}".strip()
-        _check_keys(t, {"name", "when", "hold", "cooldown", "repeat", "action", "keys", "button", "count", "amount"}, where)
+        _check_keys(t, {"name", "when", "hold", "cooldown", "repeat", "action", "keys", "button", "count", "amount", "hold_modifier"}, where)
         action = _require(t, "action", where)
         if action not in TRIGGER_ACTIONS:
             raise ConfigError(f"{where}: action must be one of {sorted(TRIGGER_ACTIONS)}")
+        if "hold_modifier" in t and action != "key":
+            raise ConfigError(f"{where}: hold_modifier only works with action 'key'")
         if action == "key" and "keys" not in t:
             raise ConfigError(f"{where}: action 'key' needs keys, e.g. keys = \"cmd+shift+4\"")
         if action in {"scroll_y", "scroll_x"} and "amount" not in t:
@@ -190,6 +193,7 @@ def load(path: Path = DEFAULT_PATH) -> Config:
                 button=button,
                 count=int(t.get("count", 1)),
                 amount=float(t.get("amount", 0)),
+                hold_modifier=t.get("hold_modifier"),
             )
         )
 

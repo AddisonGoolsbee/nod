@@ -26,6 +26,12 @@ class FakeOutput:
     def click(self, button, count):
         self.clicks.append((button, count))
 
+    def press(self, combo):
+        self.keys.append(f"down {combo}")
+
+    def release(self, combo):
+        self.keys.append(f"up {combo}")
+
 
 def face(pitch=0.0, **shapes):
     s = {"pitch": pitch, "yaw": 0.0, "roll": 0.0, "jawOpen": 0.0, "browInnerUp": 0.0, "mouthPucker": 0.0}
@@ -123,3 +129,47 @@ def test_bad_options_rejected(tmp_path):
     cfg = load(write(tmp_path, '[[trigger]]\nwhen = "jawOpen > 0.5"\naction = "key"\nkeys = "cmd+nope"\n'))
     with pytest.raises(ConfigError, match="unknown key"):
         Engine(cfg, FakeOutput())
+
+
+def test_hold_modifier_cycles_and_releases(tmp_path):
+    cfg = load(
+        write(
+            tmp_path,
+            '[[trigger]]\nname = "switch"\nwhen = "roll < -15"\nhold = 0.2\ncooldown = 0\nrepeat = 0.5\naction = "key"\nkeys = "tab"\nhold_modifier = "cmd"\n',
+        )
+    )
+    eng, out, t = calibrated(cfg)
+    for _ in range(28):
+        t += 0.05
+        eng.step(t, face(roll=-25.0))
+    assert out.keys == ["down cmd", "tab", "tab", "tab"]
+    eng.step(t + 0.05, face())
+    assert out.keys[-1] == "up cmd"
+    out.keys.clear()
+    for _ in range(10):
+        t += 0.05
+        eng.step(t, face(roll=-25.0))
+    eng.step(t + 0.05, None)
+    assert out.keys == ["down cmd", "tab", "up cmd"]
+
+
+def test_pose_decomposition():
+    import math
+
+    import numpy as np
+
+    from nod.tracker import pose_from_matrix
+
+    def rot(axis, deg):
+        c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        return {
+            "x": np.array([[1, 0, 0], [0, c, -s_], [0, s_, c]]),
+            "y": np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]]),
+            "z": np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]]),
+        }[axis]
+
+    for yaw, pitch, roll in [(57, 10, 0), (-40, -15, 0), (0, 0, 25), (30, 5, -20)]:
+        m = np.eye(4)
+        m[:3, :3] = rot("y", -yaw) @ rot("x", pitch) @ rot("z", -roll)
+        got = pose_from_matrix(m)
+        assert abs(got["yaw"] - yaw) < 1e-6 and abs(got["pitch"] - pitch) < 1e-6 and abs(got["roll"] - roll) < 1e-6, (yaw, pitch, roll, got)

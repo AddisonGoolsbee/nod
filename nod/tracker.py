@@ -14,12 +14,12 @@ MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/fac
 
 
 def pose_from_matrix(m: np.ndarray) -> dict[str, float]:
-    """Degrees. pitch > 0 = head tilted down, yaw > 0 = turned to your right, roll > 0 = tilted to your right."""
+    """Degrees, decomposed yaw then pitch then roll (R = Ry Rx Rz) so a head turn does not show up as roll."""
     r = m[:3, :3]
     return {
         "pitch": math.degrees(math.asin(np.clip(-r[1, 2], -1, 1))),
-        "yaw": math.degrees(math.asin(np.clip(-r[0, 2], -1, 1))),
-        "roll": math.degrees(math.atan2(-r[1, 0], r[0, 0])),
+        "yaw": -math.degrees(math.atan2(r[0, 2], r[2, 2])),
+        "roll": math.degrees(math.atan2(-r[1, 0], r[1, 1])),
     }
 
 

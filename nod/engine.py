@@ -12,6 +12,7 @@ class _TriggerState:
     since: float | None = None
     fired_at: float | None = None
     last_fire: float = float("-inf")
+    held: bool = False
 
 
 @dataclass
@@ -46,22 +47,33 @@ class Engine:
 
     def reconfigure(self, config: Config) -> None:
         for t in config.triggers:
-            if t.action == "key":
+            for combo in filter(None, (t.keys, t.hold_modifier)):
                 try:
-                    parse_keys(t.keys)
+                    parse_keys(combo)
                 except ValueError as e:
                     raise ConfigError(f"[[trigger]] {t.name}: {e}") from None
+        if hasattr(self, "config"):
+            self.release_all()
         self.config = config
         self.error = None
         self._validated = False
         self._states = {t.name: _TriggerState() for t in config.triggers}
         self._axes = {a.name: _AxisState() for a in config.axes}
 
+    def release_all(self) -> None:
+        for trig in self.config.triggers:
+            state = self._states[trig.name]
+            if state.held:
+                self.output.release(trig.hold_modifier)
+                state.held = False
+
     def disable(self, error: str) -> None:
+        self.release_all()
         self.error = error
         self.output.set_velocity(0, 0)
 
     def toggle(self) -> bool:
+        self.release_all()
         self.paused = not self.paused
         self.output.set_velocity(0, 0)
         return self.paused
@@ -76,6 +88,7 @@ class Engine:
 
         if raw is None:
             self._smoothed = None
+            self.release_all()
             for s in self._states.values():
                 s.since = s.fired_at = None
             for s in self._axes.values():
@@ -144,6 +157,9 @@ class Engine:
     def _update_trigger(self, trig: Trigger, t: float, signals: dict[str, float]) -> bool:
         state = self._states[trig.name]
         if not trig.when(signals):
+            if state.held:
+                self.output.release(trig.hold_modifier)
+                state.held = False
             state.since = state.fired_at = None
             return False
         if state.since is None:
@@ -160,6 +176,10 @@ class Engine:
     def _fire(self, trig: Trigger) -> None:
         match trig.action:
             case "key":
+                state = self._states[trig.name]
+                if trig.hold_modifier and not state.held:
+                    self.output.press(trig.hold_modifier)
+                    state.held = True
                 self.output.key(trig.keys)
             case "click":
                 self.output.click(trig.button, trig.count)

@@ -101,5 +101,15 @@ class Output:
             for m in reversed(modifiers):
                 self._keyboard.release(m)
 
+    def press(self, combo: str) -> None:
+        modifiers, key = parse_keys(combo)
+        for k in (*modifiers, key):
+            self._keyboard.press(k)
+
+    def release(self, combo: str) -> None:
+        modifiers, key = parse_keys(combo)
+        for k in (key, *reversed(modifiers)):
+            self._keyboard.release(k)
+
     def click(self, button: str, count: int) -> None:
         self._mouse.click(getattr(mouse.Button, button), count)
