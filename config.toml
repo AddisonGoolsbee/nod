@@ -4,8 +4,10 @@
 #   pitch, yaw, roll   head angle in degrees from your calibrated neutral
 #                      pitch > 0 head down, roll < 0 tilted toward your right shoulder,
 #                      yaw about -57 when looking at the monitor on your right (measured 2026-12-01)
+#   winkLeft/Right    0..1, one eye closed more than the other, from eye landmarks
+#   eyeClosedLeft/Right 0..1, eye openness vs your calibrated resting eyes
 #   52 face shapes     0..1, e.g. jawOpen, browInnerUp, mouthPucker, mouthSmileLeft,
-#                      eyeBlinkLeft, cheekPuff. `nod start --preview` shows the strongest live.
+#                      eyeBlinkLeft, cheekPuff. `nod measure "gesture" ...` tabulates them.
 # Conditions: `name > 0.3`, joined with `and` / `or`.
 
 [settings]
@@ -41,6 +43,50 @@ deadzone = 0.35
 speed = 1500.0
 curve = 1.0
 invert = true
+
+# App and window switching with winks. Measured with `nod measure` (80th percentile):
+# wink 0.15 to 0.23, rest, blinks and side glances 0.04 or less; smile 0.81 to 0.85 vs 0.19 or less.
+# Cmd stays held while the wink lasts and Tab repeats, like holding Cmd and tapping Tab.
+# Open your eye to release Cmd and pick the highlighted app. Smile while winking for windows (Cmd-`).
+[[trigger]]
+name = "next app"
+when = "winkRight > 0.10 and mouthSmileLeft < 0.4 and mouthSmileRight < 0.4"
+hold = 0.15
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "tab"
+hold_modifier = "cmd"
+
+[[trigger]]
+name = "previous app"
+when = "winkLeft > 0.10 and mouthSmileLeft < 0.4 and mouthSmileRight < 0.4"
+hold = 0.15
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "shift+tab"
+hold_modifier = "cmd"
+
+[[trigger]]
+name = "next window"
+when = "winkRight > 0.10 and mouthSmileLeft > 0.5 and mouthSmileRight > 0.5"
+hold = 0.15
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "`"
+hold_modifier = "cmd"
+
+[[trigger]]
+name = "previous window"
+when = "winkLeft > 0.10 and mouthSmileLeft > 0.5 and mouthSmileRight > 0.5"
+hold = 0.15
+cooldown = 0
+repeat = 0.6
+action = "key"
+keys = "shift+`"
+hold_modifier = "cmd"
 
 # Head angle example: tilt your head while holding a gesture, measured from where
 # your head was when the gesture started (relative = true).
