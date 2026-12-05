@@ -34,7 +34,7 @@ class FakeOutput:
 
 
 def face(pitch=0.0, **shapes):
-    s = {"pitch": pitch, "yaw": 0.0, "roll": 0.0, "jawOpen": 0.0, "browInnerUp": 0.0, "mouthPucker": 0.0}
+    s = {"pitch": pitch, "yaw": 0.0, "roll": 0.0, "earLeft": 0.3, "earRight": 0.3, "jawOpen": 0.0, "browInnerUp": 0.0, "mouthPucker": 0.0}
     s.update(shapes)
     return s
 
@@ -173,3 +173,12 @@ def test_pose_decomposition():
         m[:3, :3] = rot("y", -yaw) @ rot("x", pitch) @ rot("z", -roll)
         got = pose_from_matrix(m)
         assert abs(got["yaw"] - yaw) < 1e-6 and abs(got["pitch"] - pitch) < 1e-6 and abs(got["roll"] - roll) < 1e-6, (yaw, pitch, roll, got)
+
+
+def test_wink_from_eye_openness(tmp_path):
+    cfg = load(write(tmp_path, ""))
+    eng, out, t = calibrated(cfg)
+    st = eng.step(t + 0.05, face(earLeft=0.09, earRight=0.29))
+    assert st.signals["winkLeft"] > 0.6 and st.signals["winkRight"] == 0
+    st = eng.step(t + 0.1, face(earLeft=0.08, earRight=0.08))
+    assert st.signals["winkLeft"] < 0.05 and st.signals["eyeClosedRight"] > 0.7

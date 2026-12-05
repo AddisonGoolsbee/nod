@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from . import config as config_mod
-from .runtime import COMMAND_FILE, DEBUG_FILE, LOG_FILE, PID_FILE, STATE_DIR, STATE_FILE, running_pid
+from .runtime import COMMAND_FILE, DEBUG_FILE, LOG_FILE, SIGNALS_FILE, PID_FILE, STATE_DIR, STATE_FILE, running_pid
 
 LABEL = "com.adgoolsb.nod"
 DOMAIN = f"gui/{os.getuid()}"
@@ -159,11 +159,79 @@ def status() -> int:
 def debug(signals: list[str]) -> int:
     if signals == ["off"]:
         DEBUG_FILE.unlink(missing_ok=True)
+        SIGNALS_FILE.unlink(missing_ok=True)
         print("debug logging off")
         return 0
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     DEBUG_FILE.write_text(json.dumps(signals))
     print(f"debug logging on ({', '.join(signals) or 'bound signals'}), 4 lines/s to {LOG_FILE}; `nod debug off` to stop")
+    return 0
+
+
+MEASURE_SIGNALS = [
+    "winkLeft", "winkRight", "eyeClosedLeft", "eyeClosedRight", "eyeBlinkLeft", "eyeBlinkRight",
+    "mouthSmileLeft", "mouthSmileRight", "mouthLeft", "mouthRight", "mouthPucker", "jawOpen",
+    "browInnerUp", "cheekPuff", "pitch", "yaw", "roll",
+]
+
+
+def _say(text: str) -> None:
+    subprocess.run(["say", text])
+
+
+def _p80(values: list[float]) -> float:
+    values = sorted(values)
+    return values[int(0.8 * (len(values) - 1))] if values else float("nan")
+
+
+def measure(steps: list[str], seconds: float, signals: list[str]) -> int:
+    """Speak each step, record live signals, print the 80th percentile per step next to the resting value."""
+    if not running_pid():
+        print("nod is not running")
+        return 1
+    state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
+    was_paused = state.get("paused", False)
+    if not was_paused:
+        _command("toggle")
+    SIGNALS_FILE.unlink(missing_ok=True)
+    debug_was = DEBUG_FILE.read_text() if DEBUG_FILE.exists() else None
+    DEBUG_FILE.write_text(json.dumps(signals))
+    windows: list[tuple[str, float, float]] = []
+    try:
+        time.sleep(1.2)
+        _say("Face the screen and relax")
+        start = time.time()
+        time.sleep(seconds)
+        windows.append(("rest", start, time.time()))
+        for step in steps:
+            _say(step)
+            start = time.time()
+            time.sleep(seconds)
+            windows.append((step, start, time.time()))
+            _say("relax")
+            start = time.time()
+            time.sleep(seconds)
+            windows.append(("rest", start, time.time()))
+        _say("done")
+    finally:
+        if debug_was is None:
+            DEBUG_FILE.unlink(missing_ok=True)
+        else:
+            DEBUG_FILE.write_text(debug_was)
+        if not was_paused:
+            _command("toggle")
+
+    rows = [json.loads(line) for line in SIGNALS_FILE.read_text().splitlines()]
+    SIGNALS_FILE.unlink()
+    def window_values(name: str, sig: str) -> list[float]:
+        return [r[sig] for r in rows for label, a, b in windows if label == name and a + 0.5 <= r["t"] <= b and sig in r]
+
+    names = ["rest", *steps]
+    width = max(len(n) for n in names) + 2
+    print(f"{'signal':<16}" + "".join(f"{n:>{width}}" for n in names))
+    for sig in signals:
+        print(f"{sig:<16}" + "".join(f"{_p80(window_values(n, sig)):>{width}.2f}" for n in names))
+    print(f"\n80th percentile per window, first 0.5 s of each skipped; {len(rows)} frames recorded")
     return 0
 
 
@@ -174,6 +242,10 @@ def main() -> None:
     run_p.add_argument("--config", type=Path, default=config_mod.DEFAULT_PATH)
     debug_p = sub.add_parser("debug", help="log live signal values: nod debug [signal ...] | nod debug off")
     debug_p.add_argument("signals", nargs="*")
+    measure_p = sub.add_parser("measure", help='speak each step and tabulate signals: nod measure "wink right" "wink left"')
+    measure_p.add_argument("steps", nargs="+")
+    measure_p.add_argument("--seconds", type=float, default=3.0)
+    measure_p.add_argument("--signals", default=",".join(MEASURE_SIGNALS))
     for name in ("start", "stop", "restart", "toggle", "recenter", "status", "log", "config"):
         sub.add_parser(name)
     args = parser.parse_args()
@@ -195,6 +267,8 @@ def main() -> None:
             sys.exit(status())
         case "debug":
             sys.exit(debug(args.signals))
+        case "measure":
+            sys.exit(measure(args.steps, args.seconds, [x for x in args.signals.split(",") if x]))
         case "log":
             os.execvp("tail", ["tail", "-n", "40", "-f", str(LOG_FILE)])
         case "config":

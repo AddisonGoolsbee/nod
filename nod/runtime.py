@@ -15,6 +15,7 @@ PID_FILE = STATE_DIR / "nod.pid"
 STATE_FILE = STATE_DIR / "state.json"
 DEBUG_FILE = STATE_DIR / "debug.json"
 COMMAND_FILE = STATE_DIR / "command"
+SIGNALS_FILE = STATE_DIR / "signals.jsonl"
 LOG_FILE = Path.home() / "Library" / "Logs" / "nod.log"
 LOG_LIMIT = 5_000_000
 SOUNDS = {"paused": "/System/Library/Sounds/Bottle.aiff", "active": "/System/Library/Sounds/Pop.aiff"}
@@ -115,9 +116,12 @@ class Runtime:
                     STATE_FILE.write_text(json.dumps(state))
                     last_state = state
 
-                if self.debug_watch is not None and t - last_print > 0.25:
-                    last_print = t
-                    log(self.debug_line(engine, status, self.debug_watch))
+                if self.debug_watch is not None and status.signals:
+                    with SIGNALS_FILE.open("a") as f:
+                        f.write(json.dumps({"t": time.time(), **{k: round(v, 3) for k, v in status.signals.items()}}) + "\n")
+                    if t - last_print > 0.25:
+                        last_print = t
+                        log(self.debug_line(engine, status, self.debug_watch))
         except SystemExit as e:
             self.failure = str(e)
             log(self.failure)

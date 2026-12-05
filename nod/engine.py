@@ -5,6 +5,7 @@ from .config import Config, ConfigError, Trigger
 from .output import parse_keys
 
 POSE = ("pitch", "yaw", "roll")
+EYES = ("earLeft", "earRight")
 
 
 @dataclass
@@ -107,16 +108,21 @@ class Engine:
         if self._neutral is None:
             if self._calibration_start is None:
                 self._calibration_start = t
-            self._calibration.append({k: raw[k] for k in POSE})
+            self._calibration.append({k: raw[k] for k in POSE + EYES})
             if t - self._calibration_start < self.config.settings.calibrate_seconds:
                 status.calibrating = True
                 return status
-            self._neutral = {k: statistics.median(c[k] for c in self._calibration) for k in POSE}
+            self._neutral = {k: statistics.median(c[k] for c in self._calibration) for k in POSE + EYES}
             status.calibrated = True
 
         signals = dict(self._smoothed)
         for k in POSE:
             signals[k] -= self._neutral[k]
+        closed_l = min(1.0, max(0.0, 1 - signals["earLeft"] / self._neutral["earLeft"]))
+        closed_r = min(1.0, max(0.0, 1 - signals["earRight"] / self._neutral["earRight"]))
+        signals["eyeClosedLeft"], signals["eyeClosedRight"] = closed_l, closed_r
+        signals["winkLeft"] = max(0.0, closed_l - closed_r)
+        signals["winkRight"] = max(0.0, closed_r - closed_l)
         status.signals = signals
 
         if not self._validated:

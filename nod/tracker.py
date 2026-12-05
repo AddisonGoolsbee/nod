@@ -13,6 +13,16 @@ MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "face_landmarke
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task"
 
 
+# Your left and right, as MediaPipe numbers them: corner, top, top, corner, bottom, bottom.
+LEFT_EYE = (362, 385, 387, 263, 373, 380)
+RIGHT_EYE = (33, 160, 158, 133, 153, 144)
+
+
+def eye_aspect_ratio(pts: np.ndarray, idx: tuple[int, ...]) -> float:
+    p1, p2, p3, p4, p5, p6 = (pts[i] for i in idx)
+    return float((np.linalg.norm(p2 - p6) + np.linalg.norm(p3 - p5)) / (2 * np.linalg.norm(p1 - p4)))
+
+
 def pose_from_matrix(m: np.ndarray) -> dict[str, float]:
     """Degrees, decomposed yaw then pitch then roll (R = Ry Rx Rz) so a head turn does not show up as roll."""
     r = m[:3, :3]
@@ -67,8 +77,10 @@ class Tracker:
         if not result.face_landmarks:
             return t, frame, None
         signals = {c.category_name: c.score for c in result.face_blendshapes[0] if not c.category_name.startswith("_")}
-        signals["winkLeft"] = max(0.0, signals["eyeBlinkLeft"] - signals["eyeBlinkRight"])
-        signals["winkRight"] = max(0.0, signals["eyeBlinkRight"] - signals["eyeBlinkLeft"])
+        h, w = frame.shape[:2]
+        pts = np.array([(p.x * w, p.y * h, p.z * w) for p in result.face_landmarks[0]])
+        signals["earLeft"] = eye_aspect_ratio(pts, LEFT_EYE)
+        signals["earRight"] = eye_aspect_ratio(pts, RIGHT_EYE)
         signals.update(pose_from_matrix(np.asarray(result.facial_transformation_matrixes[0])))
         return t, frame, signals
 
