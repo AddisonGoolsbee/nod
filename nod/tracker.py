@@ -67,6 +67,8 @@ class Tracker:
         if not result.face_landmarks:
             return t, frame, None
         signals = {c.category_name: c.score for c in result.face_blendshapes[0] if not c.category_name.startswith("_")}
+        signals["winkLeft"] = max(0.0, signals["eyeBlinkLeft"] - signals["eyeBlinkRight"])
+        signals["winkRight"] = max(0.0, signals["eyeBlinkRight"] - signals["eyeBlinkLeft"])
         signals.update(pose_from_matrix(np.asarray(result.facial_transformation_matrixes[0])))
         return t, frame, signals
 

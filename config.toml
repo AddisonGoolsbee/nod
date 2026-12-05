@@ -42,49 +42,6 @@ speed = 1500.0
 curve = 1.0
 invert = true
 
-# App and window switching: tilt your head toward a shoulder while facing the screen.
-# Cmd stays held while you hold the tilt and Tab repeats, like holding Cmd and tapping Tab.
-# Straighten up to release Cmd and pick the highlighted app. Add a full smile for windows (Cmd-`).
-[[trigger]]
-name = "next app"
-when = "roll < -12 and yaw > -25 and yaw < 25 and mouthSmileLeft < 0.3 and mouthSmileRight < 0.3"
-hold = 0.25
-cooldown = 0
-repeat = 0.6
-action = "key"
-keys = "tab"
-hold_modifier = "cmd"
-
-[[trigger]]
-name = "previous app"
-when = "roll > 12 and yaw > -25 and yaw < 25 and mouthSmileLeft < 0.3 and mouthSmileRight < 0.3"
-hold = 0.25
-cooldown = 0
-repeat = 0.6
-action = "key"
-keys = "shift+tab"
-hold_modifier = "cmd"
-
-[[trigger]]
-name = "next window"
-when = "roll < -12 and yaw > -25 and yaw < 25 and mouthSmileLeft > 0.4 and mouthSmileRight > 0.4"
-hold = 0.25
-cooldown = 0
-repeat = 0.6
-action = "key"
-keys = "`"
-hold_modifier = "cmd"
-
-[[trigger]]
-name = "previous window"
-when = "roll > 12 and yaw > -25 and yaw < 25 and mouthSmileLeft > 0.4 and mouthSmileRight > 0.4"
-hold = 0.25
-cooldown = 0
-repeat = 0.6
-action = "key"
-keys = "shift+`"
-hold_modifier = "cmd"
-
 # Head angle example: tilt your head while holding a gesture, measured from where
 # your head was when the gesture started (relative = true).
 #
