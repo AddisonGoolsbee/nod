@@ -1,7 +1,6 @@
 import threading
 import time
 
-import AppKit
 import Quartz
 from ApplicationServices import AXIsProcessTrusted
 from pynput import keyboard, mouse
@@ -34,31 +33,6 @@ def parse_keys(combo: str) -> tuple[list, object]:
     return modifiers, key
 
 
-def point_at_focused_window() -> None:
-    """Scroll goes to the window under the pointer; move the pointer onto the focused app's front window if it isn't there."""
-    front = AppKit.NSWorkspace.sharedWorkspace().frontmostApplication()
-    if front is None:
-        return
-    pid = front.processIdentifier()
-    cursor = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
-    options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
-    windows = [w for w in Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) if w.get("kCGWindowLayer") == 0]
-
-    def contains(w, x, y):
-        b = w["kCGWindowBounds"]
-        return b["X"] <= x < b["X"] + b["Width"] and b["Y"] <= y < b["Y"] + b["Height"]
-
-    under = next((w for w in windows if contains(w, cursor.x, cursor.y)), None)
-    if under is not None and under["kCGWindowOwnerPID"] == pid:
-        return
-    target = next(
-        (w["kCGWindowBounds"] for w in windows if w["kCGWindowOwnerPID"] == pid and w["kCGWindowBounds"]["Width"] > 50 and w["kCGWindowBounds"]["Height"] > 50),
-        None,
-    )
-    if target is not None:
-        Quartz.CGWarpMouseCursorPosition((target["X"] + target["Width"] / 2, target["Y"] + target["Height"] / 2))
-
-
 def accessibility_trusted() -> bool:
     return bool(AXIsProcessTrusted())
 
@@ -87,7 +61,6 @@ class Output:
         """Eases toward the camera-rate target velocity so 10 Hz steps become a smooth ramp."""
         period = 1 / self.SCROLL_HZ
         vx = vy = acc_x = acc_y = 0.0
-        scrolling = False
         last = next_tick = time.monotonic()
         while True:
             next_tick += period
@@ -103,11 +76,7 @@ class Output:
             vy += (ty - vy) * k
             if tx == 0 and ty == 0 and abs(vx) < 5 and abs(vy) < 5:
                 vx = vy = acc_x = acc_y = 0.0
-                scrolling = False
                 continue
-            if not scrolling:
-                scrolling = True
-                point_at_focused_window()
             acc_x += vx * dt
             acc_y += vy * dt
             ix, iy = int(acc_x), int(acc_y)
