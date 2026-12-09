@@ -47,6 +47,7 @@ class Runtime:
         self.frame = None
         self.failure: str | None = None
         self.crashed = False
+        self.listening = False
         self._requests: list[str] = []
         self._lock = threading.Lock()
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -79,11 +80,21 @@ class Runtime:
                     elif req == "recenter":
                         engine.recenter()
                         log("recentering")
+                    elif req in ("listen", "unlisten"):
+                        self.listening = req == "listen"
+
+                camera_on = not engine.paused or self.listening or any(t.action == "toggle" for t in engine.config.triggers)
+                if camera_on != tracker.camera.running:
+                    (tracker.camera.start if camera_on else tracker.camera.stop)()
+                    log("camera on" if camera_on else "camera off")
 
                 if (wait := last_frame + 1 / engine.config.settings.fps - time.monotonic()) > 0:
                     time.sleep(wait)
                 last_frame = time.monotonic()
-                t, frame, raw = tracker.read()
+                if camera_on:
+                    t, frame, raw = tracker.read()
+                else:
+                    t, frame, raw = last_frame, None, None
 
                 if t - last_check > 1:
                     last_check = t

@@ -103,6 +103,7 @@ def _command(what: str) -> int:
     if not running_pid():
         print("nod is not running")
         return 1
+    before = json.loads(STATE_FILE.read_text())["paused"] if what == "toggle" else None
     tmp = COMMAND_FILE.with_suffix(".tmp")
     tmp.write_text(what)
     tmp.rename(COMMAND_FILE)
@@ -114,9 +115,12 @@ def _command(what: str) -> int:
         print(f"nod did not pick up {what!r}; check the menu bar icon")
         return 1
     if what == "toggle":
-        time.sleep(0.4)
+        for _ in range(50):
+            time.sleep(0.1)
+            if json.loads(STATE_FILE.read_text())["paused"] != before:
+                break
         print("paused" if json.loads(STATE_FILE.read_text())["paused"] else "active")
-    else:
+    elif what == "recenter":
         print("recentering")
     return 0
 
@@ -191,6 +195,7 @@ def measure(steps: list[str], seconds: float, signals: list[str]) -> int:
         return 1
     state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
     was_paused = state.get("paused", False)
+    _command("listen")
     if not was_paused:
         _command("toggle")
     SIGNALS_FILE.unlink(missing_ok=True)
@@ -220,6 +225,7 @@ def measure(steps: list[str], seconds: float, signals: list[str]) -> int:
             DEBUG_FILE.write_text(debug_was)
         if not was_paused:
             _command("toggle")
+        _command("unlisten")
 
     rows = [json.loads(line) for line in SIGNALS_FILE.read_text().splitlines()]
     SIGNALS_FILE.unlink()

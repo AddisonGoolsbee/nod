@@ -42,9 +42,12 @@ def ensure_camera_access() -> None:
     if status == av.AVAuthorizationStatusNotDetermined:
         answered = threading.Event()
         granted = []
-        av.AVCaptureDevice.requestAccessForMediaType_completionHandler_(
-            av.AVMediaTypeVideo, lambda ok: (granted.append(ok), answered.set())
-        )
+
+        def done(ok):
+            granted.append(ok)
+            answered.set()
+
+        av.AVCaptureDevice.requestAccessForMediaType_completionHandler_(av.AVMediaTypeVideo, done)
         answered.wait()
         status = av.AVAuthorizationStatusAuthorized if granted[0] else av.AVAuthorizationStatusDenied
     if status != av.AVAuthorizationStatusAuthorized:

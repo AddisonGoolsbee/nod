@@ -66,8 +66,15 @@ class Camera:
         self.session.setSessionPreset_(av.AVCaptureSessionPreset640x480)
         self.session.addInput_(device_input)
         self.session.addOutput_(output)
-        self.session.startRunning()
+        self._seen = 0
+        self.start()
 
+    @property
+    def running(self) -> bool:
+        return bool(self.session.isRunning())
+
+    def start(self) -> None:
+        self.session.startRunning()
         ok, err = self.device.lockForConfiguration_(None)
         if not ok:
             print(f"warning: could not lower the camera to {HARDWARE_FPS} fps ({err}); capture runs at the camera default", flush=True)
@@ -76,7 +83,6 @@ class Camera:
             self.device.setActiveVideoMinFrameDuration_(duration)
             self.device.setActiveVideoMaxFrameDuration_(duration)
             self.device.unlockForConfiguration()
-        self._seen = 0
 
     def read(self, timeout: float = 3.0) -> np.ndarray:
         with self._sink.cond:
@@ -85,5 +91,8 @@ class Camera:
             self._seen = self._sink.seq
             return self._sink.frame
 
-    def close(self) -> None:
+    def stop(self) -> None:
         self.session.stopRunning()
+
+    def close(self) -> None:
+        self.stop()
