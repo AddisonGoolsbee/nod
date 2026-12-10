@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Idempotent per-machine setup: Python env, face model, Nod.app. post-sync runs it after every config sync.
+# Idempotent per-machine setup: Python env, face model, Nod.app, the nod command and its LaunchAgent.
 set -euo pipefail
 here=${0:A:h}
 model="$here/models/face_landmarker.task"
@@ -18,6 +18,9 @@ if [[ ! -s $model ]]; then
   curl -sSfLo "$model.part" "$model_url" && mv "$model.part" "$model"
 fi
 
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$here/bin/nod" "$HOME/.local/bin/nod"
+
 app="$HOME/Applications/Nod.app"
 stamp="$HOME/.cache/nod/app-source.sha"
 want=$(cat "$here/app/launcher.c" "$here/app/Info.plist" | shasum -a 256 | cut -d' ' -f1)
@@ -27,3 +30,13 @@ if [[ ! -d $app || ! -f $stamp || $(<$stamp) != $want ]]; then
   print -r -- $want > "$stamp"
   echo "nod setup: rebuilt Nod.app; enable it again in Privacy & Security > Accessibility"
 fi
+
+label=com.adgoolsb.nod
+plist="$HOME/Library/LaunchAgents/$label.plist"
+agent=$(sed "s|{HOME}|$HOME|g" "$here/launchd/$label.plist")
+if [[ ! -f $plist || $(<$plist) != $agent ]]; then
+  mkdir -p "${plist:h}"
+  print -r -- $agent > "$plist"
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+fi
+launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || launchctl bootstrap "gui/$(id -u)" "$plist"
