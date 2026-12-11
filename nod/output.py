@@ -37,6 +37,10 @@ def accessibility_trusted() -> bool:
     return bool(AXIsProcessTrusted())
 
 
+# Herdr scrolls the pane with the keyboard, not the one under the pointer, for events carrying this source user data.
+FOCUS_SCROLL = 0x666F637573
+
+
 class Output:
     SCROLL_HZ = 120
     STALE = 0.3
@@ -89,6 +93,7 @@ class Output:
         if dx or dy:
             event = Quartz.CGEventCreateScrollWheelEvent(None, Quartz.kCGScrollEventUnitPixel, 2, -dy, -dx)
             Quartz.CGEventSetIntegerValueField(event, Quartz.kCGScrollWheelEventIsContinuous, 1)
+            Quartz.CGEventSetIntegerValueField(event, Quartz.kCGEventSourceUserData, FOCUS_SCROLL)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
     def key(self, combo: str) -> None:
