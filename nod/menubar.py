@@ -164,7 +164,13 @@ class Menubar(NSObject):
         c.tick()
         if c.exit_code is not None:
             self._close_preview()
-            AppHelper.stopEventLoop()
+            # AppHelper.stopEventLoop() terminates with exit(0), so launchd would never restart a crash.
+            app = AppKit.NSApplication.sharedApplication()
+            app.stop_(None)
+            wake = AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+                AppKit.NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0
+            )
+            app.postEvent_atStart_(wake, True)
             return
         if c.runtime and c.runtime.preview:
             self._show_preview()
