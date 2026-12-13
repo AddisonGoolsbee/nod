@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -13,6 +14,7 @@ from .tracker import Tracker
 STATE_DIR = Path.home() / ".cache" / "nod"
 PID_FILE = STATE_DIR / "nod.pid"
 STATE_FILE = STATE_DIR / "state.json"
+BOOT_FILE = STATE_DIR / "boot"
 DEBUG_FILE = STATE_DIR / "debug.json"
 COMMAND_FILE = STATE_DIR / "command"
 SIGNALS_FILE = STATE_DIR / "signals.jsonl"
@@ -23,6 +25,14 @@ SOUNDS = {"paused": "/System/Library/Sounds/Bottle.aiff", "active": "/System/Lib
 
 def log(msg: str) -> None:
     print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def first_run_since_boot() -> bool:
+    out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True, check=True).stdout
+    boot = re.search(r"sec = (\d+)", out).group(1)
+    first = not BOOT_FILE.exists() or BOOT_FILE.read_text() != boot
+    BOOT_FILE.write_text(boot)
+    return first
 
 
 def running_pid() -> int | None:
@@ -40,6 +50,7 @@ class Runtime:
     def __init__(self, config_path: Path, debug_line) -> None:
         self.config_path = config_path
         self.engine = Engine(config_mod.load(config_path), Output())
+        self.engine.paused = first_run_since_boot()
         self.debug_line = debug_line
         self.debug_watch: list[str] | None = None
         self.preview = False
@@ -121,7 +132,7 @@ class Runtime:
                     if last_state is not None and state["paused"] != last_state["paused"]:
                         log("paused" if state["paused"] else "resumed")
                         if engine.config.settings.sounds:
-                            subprocess.Popen(["afplay", SOUNDS["paused" if state["paused"] else "active"]])
+                            subprocess.Popen(["afplay", "-v", str(engine.config.settings.sound_volume), SOUNDS["paused" if state["paused"] else "active"]])
                     if state["error"] and (last_state is None or state["error"] != last_state["error"]):
                         log(state["error"])
                     STATE_FILE.write_text(json.dumps(state))

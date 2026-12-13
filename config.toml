@@ -18,6 +18,7 @@ fps = 10                 # frames analyzed per second; higher is smoother and us
 smoothing = 0.4          # weight of the newest frame, 1 = no smoothing
 calibrate_seconds = 1.0  # neutral head pose is measured at start and on `nod recenter`
 sounds = true            # sound on pause and resume
+sound_volume = 3         # afplay volume, 1 = the file's own level
 
 # Purse your lips to your right to scroll down, to your left to scroll up.
 # A stronger purse scrolls faster. Measured 2026-12-01: purse 0.7 to 0.9, rest under 0.1.

@@ -54,6 +54,7 @@ class Settings:
     smoothing: float = 0.4
     calibrate_seconds: float = 1.0
     sounds: bool = True
+    sound_volume: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,8 @@ def load(path: Path = DEFAULT_PATH) -> Config:
         raise ConfigError("[settings] fps must be positive")
     if not 0 < settings.smoothing <= 1:
         raise ConfigError("[settings] smoothing must be in (0, 1]")
+    if settings.sound_volume <= 0:
+        raise ConfigError("[settings] sound_volume must be positive")
 
     axes = []
     for i, a in enumerate(data.get("axis", [])):

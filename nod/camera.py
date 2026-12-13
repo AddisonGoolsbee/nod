@@ -67,7 +67,6 @@ class Camera:
         self.session.addInput_(device_input)
         self.session.addOutput_(output)
         self._seen = 0
-        self.start()
 
     @property
     def running(self) -> bool:
