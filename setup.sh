@@ -39,4 +39,5 @@ if [[ ! -f $plist || $(<$plist) != $agent ]]; then
   print -r -- $agent > "$plist"
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
 fi
+launchctl enable "gui/$(id -u)/$label"
 launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || launchctl bootstrap "gui/$(id -u)" "$plist"

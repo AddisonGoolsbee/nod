@@ -13,8 +13,6 @@ from . import config as config_mod
 from .output import accessibility_trusted
 from .runtime import COMMAND_FILE, LOG_FILE, LOG_LIMIT, PID_FILE, STATE_DIR, Runtime, log
 
-LABEL = "com.adgoolsb.nod"
-DOMAIN = f"gui/{os.getuid()}"
 PREVIEW_WINDOW = "nod preview"
 PRIVACY_URLS = {
     "accessibility": "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
@@ -27,11 +25,6 @@ ICONS = {
     "starting": "ellipsis.circle",
     "problem": "exclamationmark.triangle",
 }
-
-
-def login_enabled() -> bool:
-    out = subprocess.run(["launchctl", "print-disabled", DOMAIN], capture_output=True, text=True).stdout
-    return f'"{LABEL}" => disabled' not in out and f'"{LABEL}" => true' not in out
 
 
 class Controller:
@@ -139,12 +132,10 @@ class Menubar(NSObject):
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         self._add("Edit Gestures…", "editConfig:")
         self._add("Open Log", "openLog:")
-        self.login_item = self._add("Start at Login", "login:")
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         self._add("Quit nod", "quit:")
         self.item.setMenu_(self.menu)
         self.menu.setDelegate_(self)
-        self._login = login_enabled()
         self._icon = None
         self._last_ui = 0.0
         self.refresh()
@@ -194,10 +185,8 @@ class Menubar(NSObject):
         for item in (self.toggle_item, self.recenter_item, self.preview_item):
             item.setEnabled_(running)
         self.preview_item.setState_(AppKit.NSControlStateValueOn if running and self.c.runtime.preview else AppKit.NSControlStateValueOff)
-        self.login_item.setState_(AppKit.NSControlStateValueOn if self._login else AppKit.NSControlStateValueOff)
 
     def menuWillOpen_(self, _menu):
-        self._login = login_enabled()
         self.refresh()
 
     def _show_preview(self):
@@ -247,11 +236,6 @@ class Menubar(NSObject):
 
     def openLog_(self, _):
         subprocess.Popen(["open", "-a", "Console", str(LOG_FILE)])
-
-    def login_(self, _):
-        subprocess.run(["launchctl", "disable" if self._login else "enable", f"{DOMAIN}/{LABEL}"])
-        self._login = login_enabled()
-        self.refresh()
 
     def quit_(self, _):
         self.c.quit()

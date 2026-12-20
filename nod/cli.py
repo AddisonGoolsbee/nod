@@ -71,6 +71,7 @@ def start(restart: bool = False) -> int:
     if not APP.exists() or not PLIST.exists():
         print(f"nod is not installed on this machine; run {SETUP}")
         return 1
+    _launchctl("enable", f"{DOMAIN}/{LABEL}")
     if _launchctl("print", f"{DOMAIN}/{LABEL}").returncode != 0:
         r = _launchctl("bootstrap", DOMAIN, str(PLIST))
         if r.returncode != 0:
